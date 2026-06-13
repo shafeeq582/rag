@@ -1,0 +1,90 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: videorag
+      POSTGRES_PASSWORD: videorag_dev
+      POSTGRES_DB: videorag
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "videorag"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ragnet
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - ragnet
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://videorag:videorag_dev@postgres:5432/videorag
+      - REDIS_URL=redis://redis:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./data/uploads:/app/uploads
+      - ./data/frames:/app/frames
+      - ./data/faiss:/app/faiss_index
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    networks:
+      - ragnet
+
+  worker:
+    build: ./backend
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://videorag:videorag_dev@postgres:5432/videorag
+      - REDIS_URL=redis://redis:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./data/uploads:/app/uploads
+      - ./data/frames:/app/frames
+      - ./data/faiss:/app/faiss_index
+    depends_on:
+      - backend
+      - redis
+    command: celery -A app.tasks.pipeline worker --loglevel=info --concurrency=2
+    networks:
+      - ragnet
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - ragnet
+
+networks:
+  ragnet:
+    driver: bridge
+
+volumes:
+  pgdata:

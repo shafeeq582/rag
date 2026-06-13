@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+.vite/
+
+# Data — never commit uploads, frames, or model weights
+data/
+*.wav
+*.faiss
+*.pkl
+backend/faiss_index/
+
+# Environment — keep secrets out of git
+.env
+*.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Docker volumes
+pgdata/
+
+# HuggingFace / torch model caches
+.cache/
+models/
